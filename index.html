@@ -14,76 +14,159 @@
 <title>Lite Radio</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kaushan+Script&text=Lite%20Radio&display=swap">
 <style>
-:root{--bg:#240b07;--card:rgba(110,28,14,.62);--line:#9c3319;--cream:#f7e6cc;--gold:#e9992e;--org:#f0521c;--mute:#c9a58a}
-*{box-sizing:border-box;margin:0}
-body{background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Cpath d='M22 3 41 22 22 41 3 22Z' fill='none' stroke='%23c4441f' stroke-opacity='.16' stroke-width='2'/%3E%3C/svg%3E");color:var(--cream);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.35;min-height:100%}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+/* ===== Registered colour props so the fallback sky can crossfade smoothly ===== */
+@property --sky-a{syntax:"<color>";inherits:true;initial-value:#3d1330}
+@property --sky-b{syntax:"<color>";inherits:true;initial-value:#d2561c}
+@property --sky-c{syntax:"<color>";inherits:true;initial-value:#240b07}
+
+:root{--bg:#240b07;--line:#9c3319;--cream:#f7e6cc;--gold:#f0a23a;--org:#f0521c;--mute:#dcbfa7;
+  --g-bd:rgba(255,255,255,.17);
+  --g-hl:inset 0 1px 0 rgba(255,255,255,.24),inset 0 0 0 1px rgba(255,255,255,.04);
+  --g-sh:0 14px 34px rgba(0,0,0,.30),0 2px 6px rgba(0,0,0,.16);
+  --ease:cubic-bezier(.2,.7,.2,1)}
+
+/* ===== Environment themes (set by the Malawi Environment Engine via data-tod / data-season) ===== */
+body{--tint:72,22,12;--sky-a:#3d1330;--sky-b:#d2561c;--sky-c:#240b07;--scrim-t:.25;--scrim-b:.66}
+body[data-tod=morning]  {--tint:70,30,12;--sky-a:#e9a65f;--sky-b:#8a4426;--sky-c:#2a0f08;--scrim-t:.22;--scrim-b:.62}
+body[data-tod=afternoon]{--tint:58,24,10;--sky-a:#5d93c0;--sky-b:#b8703d;--sky-c:#2a0f08;--scrim-t:.28;--scrim-b:.66}
+body[data-tod=evening]  {--tint:72,22,12;--sky-a:#3d1330;--sky-b:#d2561c;--sky-c:#240b07;--scrim-t:.25;--scrim-b:.66}
+body[data-tod=night]    {--tint:16,18,44;--sky-a:#070d24;--sky-b:#14204a;--sky-c:#0b0e1e;--scrim-t:.20;--scrim-b:.55}
+body[data-season=hot]   {--gold:#f5b13f}
+body[data-season=rainy] {--mute:#d3c2b4}
+
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html{background:#240b07}
+body{background:var(--bg);color:var(--cream);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.35;min-height:100%;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;transition:transform .16s var(--ease),background-color .25s,box-shadow .25s}
+button:active{transform:scale(.95)}
 :focus-visible{outline:3px solid var(--cream);outline-offset:2px}
-.app{max-width:520px;margin:0 auto;padding-bottom:170px;position:relative}
+
+/* ===== Environment layers (photo crossfade, fallback sky, scrim, rain) ===== */
+.env-layer{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-1;pointer-events:none;overflow:hidden;background:var(--sky-c)}
+.env-fallback{position:absolute;inset:0;background:linear-gradient(180deg,var(--sky-a) 0,var(--sky-b) 52%,var(--sky-c) 100%);transition:--sky-a 1.4s,--sky-b 1.4s,--sky-c 1.4s}
+.bgl{position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat;opacity:0;transition:opacity 1.6s ease-in-out}
+.bgl.on{opacity:1}
+.env-scrim{position:absolute;inset:0;transition:background .8s;
+  background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Cpath d='M22 3 41 22 22 41 3 22Z' fill='none' stroke='%23ffb98a' stroke-opacity='.07' stroke-width='2'/%3E%3C/svg%3E"),
+  linear-gradient(rgba(8,3,2,var(--scrim-t)),rgba(8,3,2,.10) 38%,rgba(8,3,2,var(--scrim-b)))}
+.rain{position:absolute;left:0;right:0;top:-120px;bottom:0;opacity:0;transition:opacity 1.6s;animation:rain .75s linear infinite;animation-play-state:paused;will-change:transform;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg stroke='%23cfe0ff' stroke-opacity='.34' stroke-width='1' stroke-linecap='round'%3E%3Cpath d='M12 8 9 28M54 62 51 84M92 18 89 40M30 94 27 112M106 76 103 98'/%3E%3C/g%3E%3C/svg%3E")}
+.rain:after{content:"";position:absolute;left:0;right:0;top:-160px;bottom:0;animation:rain2 1.15s linear infinite;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg stroke='%23cfe0ff' stroke-opacity='.2' stroke-width='1' stroke-linecap='round'%3E%3Cpath d='M30 20 27 40M100 70 97 92M140 12 137 30M60 120 57 142M122 128 119 148'/%3E%3C/g%3E%3C/svg%3E")}
+@keyframes rain{to{transform:translate3d(0,120px,0)}}
+@keyframes rain2{to{transform:translate3d(0,160px,0)}}
+body[data-season=rainy][data-tod=night] .rain{opacity:.8;animation-play-state:running}
+
+/* ===== Layout ===== */
+.app{max-width:520px;margin:0 auto;padding:0 env(safe-area-inset-right,0px) 200px env(safe-area-inset-left,0px);position:relative}
 .hero{position:relative;height:340px;overflow:hidden}
-.hero svg.bg{position:absolute;inset:0;width:100%;height:100%}
-.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 62%,var(--bg))}
+.hero svg.bg{position:absolute;inset:0;width:100%;height:100%;transition:opacity 1.2s,visibility 0s;filter:none}
+body[data-tod=night] .hero svg.bg{filter:brightness(.5) saturate(.7)}
+body[data-bg=img] .hero svg.bg{opacity:0;visibility:hidden;transition:opacity 1.2s,visibility 0s 1.2s}
+body[data-bg=img] .hero svg.bg *{animation-play-state:paused}
+.hero:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 55%,rgba(8,3,2,.28))}
 .top{position:absolute;z-index:2;left:0;right:0;top:0;padding:calc(16px + env(safe-area-inset-top,0px)) 16px 0;display:flex;justify-content:flex-end;align-items:flex-start}
 .top button{padding:6px}
 .brand{position:absolute;z-index:2;left:0;right:0;top:calc(34px + env(safe-area-inset-top,0px));text-align:center;pointer-events:none}
-h1{font:400 3.3rem/1 "Kaushan Script","Brush Script MT",cursive;color:var(--cream);text-shadow:0 2px 12px rgba(80,10,0,.6)}
-.tag{margin-top:6px;color:var(--gold);letter-spacing:.2em;font-size:.78rem}
-.slogan{position:absolute;z-index:2;left:0;right:0;top:150px;text-align:center;font-size:1.45rem;font-weight:500;color:#f3c98f;text-shadow:0 1px 8px rgba(80,10,0,.7)}
-body:not([data-v=home]) .hero{height:120px;background:linear-gradient(#4a1006,#b8381a)}
+h1{font:400 3.3rem/1 "Kaushan Script","Brush Script MT",cursive;color:var(--cream);text-shadow:0 2px 14px rgba(40,6,0,.7),0 0 2px rgba(40,6,0,.5)}
+.tag{margin-top:6px;color:var(--gold);letter-spacing:.2em;font-size:.78rem;font-weight:600;text-shadow:0 1px 6px rgba(0,0,0,.65)}
+.slogan{position:absolute;z-index:2;left:0;right:0;top:150px;text-align:center;font-size:1.45rem;font-weight:500;color:#f6d3a1;text-shadow:0 1px 10px rgba(40,6,0,.85),0 0 2px rgba(40,6,0,.6)}
+body:not([data-v=home]) .hero{height:120px;background:linear-gradient(rgba(20,6,3,.55),rgba(20,6,3,0))}
 body:not([data-v=home]) .hero svg.bg{display:none}
-body:not([data-v=home]) .slogan{display:none}
+body:not([data-v=home]) .slogan,body:not([data-v=home]) #env{display:none}
 .g{display:none}
 body[data-g=home] .g-home{display:block}
 body[data-g=list] .g-list{display:block}
-.card{margin:-6px 14px 0;border:1px solid var(--line);border-radius:26px;background:var(--card);padding:16px;position:relative;z-index:3;backdrop-filter:blur(4px)}
-.badge{display:inline-flex;gap:6px;align-items:center;border:1px solid #8a2e18;border-radius:999px;padding:4px 12px;font-size:.78rem;letter-spacing:.06em;background:rgba(0,0,0,.18)}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--org);display:inline-block}
+
+/* ===== Glass system (solid-ish fallback first, true frosted glass where supported) ===== */
+.card,.env,#mini>div,nav,.tile,#inst{
+  background-color:rgba(var(--tint),.84);
+  background-image:linear-gradient(140deg,rgba(255,255,255,.15),rgba(255,255,255,0) 42%);
+  border:1px solid var(--g-bd);box-shadow:var(--g-sh),var(--g-hl);
+  transition:background-color .9s,transform .16s var(--ease),box-shadow .25s}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  .card,#mini>div,nav{background-color:rgba(var(--tint),.42);-webkit-backdrop-filter:blur(16px) saturate(1.35);backdrop-filter:blur(16px) saturate(1.35)}
+  .env,.tile,#inst{background-color:rgba(var(--tint),.38);-webkit-backdrop-filter:blur(10px) saturate(1.25);backdrop-filter:blur(10px) saturate(1.25)}
+}
+
+.card{margin:-6px 14px 0;border-radius:28px;padding:16px;position:relative;z-index:3;box-shadow:0 22px 46px rgba(0,0,0,.38),0 3px 8px rgba(0,0,0,.2),var(--g-hl)}
+.badge{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--g-bd);border-radius:999px;padding:4px 12px;font-size:.74rem;font-weight:600;letter-spacing:.1em;background:rgba(0,0,0,.20)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--org);display:inline-block;box-shadow:0 0 8px rgba(240,82,28,.8)}
 .row{display:flex;gap:16px;margin-top:12px}
-.art{flex:0 0 40%;aspect-ratio:1/.92;border-radius:14px;display:grid;place-items:center;background:radial-gradient(circle at 28% 34%,#ffb23a 0 13%,transparent 14%),linear-gradient(#d2491a,#4a1006);font-weight:900;font-size:2rem;font-style:italic;color:#ffe2a8;text-shadow:0 2px 6px rgba(0,0,0,.5)}
+.art{flex:0 0 40%;aspect-ratio:1/.92;border-radius:18px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.2);box-shadow:0 10px 24px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.3);background:radial-gradient(circle at 28% 34%,#ffb23a 0 13%,transparent 14%),linear-gradient(#d2491a,#4a1006);font-weight:900;font-size:2rem;font-style:italic;color:#ffe2a8;text-shadow:0 2px 6px rgba(0,0,0,.5)}
 .meta{flex:1;min-width:0}
-h2{font-size:1.6rem;font-weight:800;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sub{color:var(--gold);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+h2{font-size:1.55rem;font-weight:800;line-height:1.12;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{color:var(--gold);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
 .eq{display:flex;align-items:center;gap:3px;height:28px;margin:10px 0}
-.eq span{width:3px;border-radius:2px;background:var(--org);height:calc(var(--h)*.55)}
+.eq span{width:3px;border-radius:2px;background:linear-gradient(var(--gold),var(--org));height:calc(var(--h)*.55)}
 body.playing .eq span{animation:b 1s ease-in-out infinite alternate;animation-delay:var(--d)}
 @keyframes b{from{height:5px}to{height:var(--h)}}
-@media (prefers-reduced-motion:reduce){body.playing .eq span{animation:none}}
-.live{display:inline-flex;align-items:center;gap:6px;border:1px solid #8a2e18;border-radius:999px;padding:3px 12px;font-weight:700;background:rgba(0,0,0,.18)}
-.live .dot{background:#ff3b30}
+.live{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--g-bd);border-radius:999px;padding:3px 12px;font-weight:700;font-size:.85rem;letter-spacing:.06em;background:rgba(0,0,0,.20)}
+.live .dot{background:#ff3b30;box-shadow:0 0 8px rgba(255,59,48,.8)}
 .gen{color:var(--mute);font-size:.88rem;margin-top:8px}
-.ctrl{display:flex;justify-content:space-between;align-items:center;margin-top:16px}
-.rb{width:46px;height:46px;border-radius:50%;background:rgba(0,0,0,.28);display:grid;place-items:center}
-#play{width:68px;height:68px;border-radius:50%;background:var(--org);color:#fff;font-size:1.5rem;font-weight:800;box-shadow:0 6px 18px rgba(240,82,28,.4)}
+.ctrl{display:flex;justify-content:space-between;align-items:center;margin-top:18px}
+.rb{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.2);display:grid;place-items:center}
+.rb:hover{background:rgba(255,255,255,.15)}
+#play{position:relative;width:70px;height:70px;border-radius:50%;color:#fff;font-size:1.5rem;font-weight:800;text-shadow:0 1px 6px rgba(80,20,0,.5);
+  background:radial-gradient(circle at 32% 25%,rgba(255,255,255,.45),rgba(255,255,255,0) 52%),rgba(240,82,28,.62);
+  border:1px solid rgba(255,255,255,.4);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -10px 16px rgba(120,28,0,.28),0 8px 26px rgba(240,82,28,.5),0 0 0 6px rgba(240,82,28,.10)}
+#play:after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1px solid rgba(255,176,96,.6);opacity:0;pointer-events:none}
+body.playing #play:after{animation:ring 2.4s ease-out infinite}
+@keyframes ring{from{transform:scale(.92);opacity:.75}to{transform:scale(1.38);opacity:0}}
 svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .favb{color:var(--org)}.favb.on svg{fill:var(--org)}
-.hd{display:flex;justify-content:space-between;align-items:center;margin:20px 16px 8px;color:var(--cream);font-weight:700;letter-spacing:.04em}
-.hd button{color:var(--gold);font-weight:500}
-.scroll{display:flex;gap:12px;overflow-x:auto;padding:2px 16px 12px;scroll-snap-type:x proximity}
-.tile{flex:0 0 78px;text-align:center;font-size:.8rem;scroll-snap-align:start}
-.lg{width:78px;height:68px;border-radius:16px;background:#f6e9d4;display:grid;place-items:center;font-weight:900;font-size:1.25rem;margin-bottom:6px}
-.tile span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#sq{display:none;margin:14px 16px 4px;width:calc(100% - 32px);padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--cream);font:inherit}
+.hd{display:flex;justify-content:space-between;align-items:center;margin:22px 18px 8px;color:var(--cream);font-weight:700;font-size:.9rem;letter-spacing:.08em;text-shadow:0 1px 8px rgba(0,0,0,.7)}
+.hd button{color:var(--gold);font-weight:600;letter-spacing:.02em}
+.scroll{display:flex;gap:12px;overflow-x:auto;padding:4px 16px 16px;scroll-snap-type:x proximity;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.tile{flex:0 0 94px;padding:8px 8px 9px;border-radius:20px;text-align:center;font-size:.8rem;font-weight:500;scroll-snap-align:start}
+.lg{width:78px;height:68px;border-radius:16px;background:#f6e9d4;display:grid;place-items:center;font-weight:900;font-size:1.25rem;margin-bottom:6px;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.tile .lg{width:100%}
+.tile span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.5)}
+@media (hover:hover){.tile:hover{transform:translateY(-3px)}}
+.tile:active{transform:scale(.95)}
+#sq{display:none;margin:14px 16px 4px;width:calc(100% - 32px);padding:13px 16px;border-radius:16px;border:1px solid var(--g-bd);background-color:rgba(var(--tint),.55);color:var(--cream);font:inherit;box-shadow:var(--g-hl);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#sq::placeholder{color:var(--mute);opacity:.85}
 body[data-v=search] #sq{display:block}
 ul{list-style:none;padding:0;margin:8px 16px}
-li{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.25);border:1px solid #5a1a0e;border-radius:14px;margin-bottom:8px;padding-right:6px}
-li.on{border-color:var(--org)}
-li .pk{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:8px;text-align:left}
-li .lg{width:46px;height:42px;font-size:.95rem;margin:0;border-radius:10px;flex:0 0 46px}
+li{display:flex;align-items:center;gap:10px;background-color:rgba(var(--tint),.52);background-image:linear-gradient(140deg,rgba(255,255,255,.10),rgba(255,255,255,0) 45%);border:1px solid rgba(255,255,255,.12);box-shadow:var(--g-hl);border-radius:18px;margin-bottom:8px;padding-right:6px;content-visibility:auto;contain-intrinsic-size:auto 62px;transition:background-color .9s,border-color .25s}
+li.on{border-color:var(--org);box-shadow:var(--g-hl),0 0 0 1px rgba(240,82,28,.5),0 0 16px rgba(240,82,28,.28)}
+li .pk{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:8px;text-align:left;border-radius:16px}
+li .lg{width:46px;height:42px;font-size:.95rem;margin:0;border-radius:11px;flex:0 0 46px}
 li .nm{display:block;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 li .st{display:block;font-size:.8rem;color:var(--mute)}
-.msg{margin:16px;color:var(--mute)}
+.msg{margin:16px;color:var(--mute);text-shadow:0 1px 6px rgba(0,0,0,.6)}
+
+/* ===== Floating mini-player + bottom navigation ===== */
 .fx{position:fixed;left:50%;transform:translateX(-50%);width:100%;max-width:520px;z-index:5}
-#mini{bottom:calc(66px + env(safe-area-inset-bottom,0px));padding:0 12px;display:none}
-#mini>div{display:flex;align-items:center;gap:12px;background:#5a1209;border:1px solid var(--line);border-radius:16px;padding:8px 12px}
-#mini .art{flex:0 0 44px;aspect-ratio:1;font-size:.8rem;border-radius:8px}
+#mini{bottom:calc(88px + env(safe-area-inset-bottom,0px));padding:0 12px;display:none}
+#mini>div{display:flex;align-items:center;gap:12px;border-radius:22px;padding:8px 12px}
+#mini .art{flex:0 0 44px;aspect-ratio:1;font-size:.8rem;border-radius:12px;box-shadow:0 4px 10px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.3)}
 #mini .meta{flex:1}
 #mini b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #mini small{color:var(--mute)}
 #mini .eq{margin:0;height:22px}
-#mplay{font-size:1.2rem;font-weight:800;padding:8px}
-nav{bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:#190604;border-top:1px solid #4a1409;padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px))}
-nav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.74rem;color:var(--mute)}
-nav button[aria-current=true]{color:var(--org)}
+#mplay{font-size:1.15rem;font-weight:800;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 32% 25%,rgba(255,255,255,.4),rgba(255,255,255,0) 55%),rgba(240,82,28,.6);border:1px solid rgba(255,255,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 14px rgba(240,82,28,.42)}
+nav{bottom:calc(10px + env(safe-area-inset-bottom,0px));width:calc(100% - 24px);max-width:496px;display:grid;grid-template-columns:repeat(4,1fr);gap:2px;border-radius:26px;padding:6px}
+nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;border-radius:20px;font-size:.72rem;font-weight:500;color:var(--mute)}
+nav button:focus-visible{outline-offset:-3px}
+nav button[aria-current=true]{color:#fff;background:rgba(240,82,28,.30);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 0 16px rgba(240,82,28,.32)}
+nav button[aria-current=true] svg{stroke:var(--gold)}
+
+/* ===== Environment info chip ===== */
+.env{position:absolute;z-index:2;left:14px;right:14px;bottom:24px;margin:auto;width:max-content;max-width:calc(100% - 28px);display:flex;align-items:center;gap:10px;border-radius:18px;padding:8px 14px 8px 12px}
+.env-ico{font-size:1.5rem;line-height:1;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
+.env-txt{min-width:0;display:flex;flex-direction:column}
+.env-txt b{font-size:.88rem;font-weight:650;line-height:1.2;white-space:nowrap}
+.env-txt span{font-size:.73rem;color:var(--mute);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.env time{margin-left:4px;padding-left:12px;border-left:1px solid rgba(255,255,255,.18);font-size:1.3rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.01em;white-space:nowrap}
+.env time small{display:block;margin-top:3px;font-size:.58rem;font-weight:600;letter-spacing:.14em;color:var(--gold);text-align:right}
+
+/* ===== Hero illustration (kept as a graceful fallback scene) ===== */
 .slogan span{display:block;animation:float 6s ease-in-out infinite}
 .slogan span+span{animation-delay:-3s;animation-duration:7s}
 @keyframes float{0%,100%{transform:translate(0,0)}25%{transform:translate(8px,-7px)}50%{transform:translate(0,-12px)}75%{transform:translate(-8px,-5px)}}
@@ -98,19 +181,45 @@ nav button[aria-current=true]{color:var(--org)}
 .shim{animation:shim 3s ease-in-out infinite alternate}
 .shim.b{animation-delay:-1.5s}
 @keyframes shim{from{opacity:.2}to{opacity:.85}}
-.pw{text-align:center;color:var(--mute);font-size:.8rem;margin:26px 0 0;opacity:.85}
-@media (prefers-reduced-motion:reduce){.slogan span,.drift,.boat,.bob,.wing,.shim{animation:none}.drift{transform:translate(120px,var(--y))}}
+.pw{text-align:center;color:var(--mute);font-size:.8rem;margin:26px 16px 0;opacity:.9;text-shadow:0 1px 6px rgba(0,0,0,.7)}
 .lg.pic{background:#f6e9d4;padding:6px}
 .lg img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
 li .lg.pic{padding:4px}
 .art img.al{width:62%;height:62%;object-fit:contain;background:#f6e9d4;border-radius:12px;padding:6px}
 #mini .art img.al{width:84%;height:84%;padding:3px;border-radius:6px}
-#inst{margin-right:auto;border:1px solid #f3c98f;border-radius:999px;padding:6px 14px;font-size:.8rem;color:var(--cream);background:rgba(0,0,0,.28)}
+#inst{margin-right:auto;border-radius:999px;padding:7px 15px;font-size:.8rem;font-weight:600;color:var(--cream)}
 .pw a{color:var(--gold)}
 #dbg:empty{display:none}
+
+/* ===== Small Android screens ===== */
+@media (max-width:360px){
+  h1{font-size:2.9rem}.slogan{font-size:1.3rem}
+  h2{font-size:1.35rem}.art{flex-basis:36%}
+  .rb{width:44px;height:44px}#play{width:64px;height:64px}
+  .env{padding:7px 11px 7px 10px;gap:8px}.env time{font-size:1.15rem;padding-left:9px}
+  .tile{flex-basis:88px}
+}
+@media (max-height:520px) and (orientation:landscape){.hero{height:260px}.slogan{top:118px}}
+
+/* ===== Reduced motion ===== */
+@media (prefers-reduced-motion:reduce){
+  body.playing .eq span,body.playing #play:after,.slogan span,.drift,.boat,.bob,.wing,.shim{animation:none}
+  .drift{transform:translate(120px,var(--y))}
+  .rain,.rain:after{animation:none!important;display:none}
+  .bgl,.env-fallback,.env-scrim,.card,.env,#mini>div,nav,.tile,#inst,li,button{transition-duration:.01s!important}
+  .hero svg.bg{transition:none!important}
+}
 </style>
 </head>
-<body data-v="home" data-g="home">
+<body data-v="home" data-g="home" data-tod="evening" data-season="rainy" data-bg="fallback">
+<!-- Environment layers: fallback sky, two photo layers for crossfades, readability scrim, rain -->
+<div class="env-layer" aria-hidden="true">
+  <div class="env-fallback"></div>
+  <div class="bgl" id="bgA"></div>
+  <div class="bgl" id="bgB"></div>
+  <div class="env-scrim"></div>
+  <div class="rain"></div>
+</div>
 <div class="app">
   <section class="hero">
     <svg class="bg" viewBox="0 0 400 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -144,6 +253,11 @@ li .lg.pic{padding:4px}
     </div>
     <div class="brand"><h1>Lite Radio</h1><p class="tag">MALAWI • MUSIC • CULTURE</p></div>
     <p class="slogan"><span>Feel Malawi.</span><span>Live the Vibe.</span></p>
+    <div class="env" id="env" role="group" aria-label="Malawi time and season">
+      <span class="env-ico" id="envIcon" aria-hidden="true">🌇</span>
+      <div class="env-txt"><b id="envGreet">Welcome</b><span id="envMeta">Malawi</span></div>
+      <time id="envTime" datetime="">--:--<small>CAT</small></time>
+    </div>
   </section>
 
   <section class="g g-home card" aria-label="Now playing">
@@ -159,11 +273,11 @@ li .lg.pic{padding:4px}
       </div>
     </div>
     <div class="ctrl">
-      <button class="favb rb" id="fav" aria-label="Favourite" style="background:none"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-8-5.5-8-11a4.5 4.5 0 0 1 8-2.7A4.5 4.5 0 0 1 20 10c0 5.5-8 11-8 11z"/></svg></button>
+      <button class="favb rb" id="fav" aria-label="Favourite"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-8-5.5-8-11a4.5 4.5 0 0 1 8-2.7A4.5 4.5 0 0 1 20 10c0 5.5-8 11-8 11z"/></svg></button>
       <button class="rb" id="prev" aria-label="Previous station"><svg class="i" viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z"/></svg></button>
       <button id="play" aria-label="Play">▶</button>
       <button class="rb" id="next" aria-label="Next station"><svg class="i" viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg></button>
-      <button class="favb rb" id="share" aria-label="Share" style="background:none"><svg class="i" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button>
+      <button class="favb rb" id="share" aria-label="Share"><svg class="i" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button>
     </div>
   </section>
 
@@ -362,6 +476,143 @@ $("inst").onclick = async () => { if(!dip) return; dip.prompt(); try{ await dip.
 addEventListener("appinstalled", () => { $("inst").hidden = true; });
 if("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 ui(); load();
+</script>
+
+<script>
+/* ============================================================================
+   Malawi Environment Engine (visual only: never touches audio or station state)
+   - Malawi local time (Africa/Blantyre, UTC+2, no DST)
+   - Sunrise/sunset for Lilongwe computed locally (NOAA solar equations)
+   - Climatic season from the Malawi calendar date
+   - Drives body[data-tod] / body[data-season] / body[data-bg] and the photo crossfade
+   Preview any combination without waiting:  index.html#env=rainy-night
+   (seasons: rainy | cool | hot   times: morning | afternoon | evening | night)
+   ========================================================================== */
+(function(){
+try{
+  const TZ = "Africa/Blantyre", LAT = -13.9626, LON = 33.7741, UTC_OFFSET_H = 2;
+  const BASE = "assets/backgrounds/";
+  const FILES = {
+    "rainy-morning":   "rainy-morning-lush-green-hills.webp",
+    "rainy-afternoon": "rainy-afternoon-storm-clouds-green-farmland.webp",
+    "rainy-evening":   "rainy-evening-lake-malawi-stormy-dusk.webp",
+    "rainy-night":     "rainy-night-dark-misty-landscape.webp",
+    "cool-morning":    "cool-morning-misty-malawi-valley.webp",
+    "cool-afternoon":  "cool-afternoon-clear-blue-sky-grassland.webp",
+    "cool-evening":    "cool-evening-lake-malawi-sunset.webp",
+    "cool-night":      "cool-night-moonlit-highlands-stars.webp",
+    "hot-morning":     "hot-morning-hazy-golden-sunrise-savanna.webp",
+    "hot-afternoon":   "hot-afternoon-golden-sunlight-dry-grassland.webp",
+    "hot-evening":     "hot-evening-orange-lake-malawi-sunset.webp",
+    "hot-night":       "hot-night-deep-blue-starry-sky.webp"
+  };
+  const SEASON_NAME = {rainy:"Rainy season", cool:"Cool dry season", hot:"Hot dry season"};
+  const GREETING = {morning:"Good morning", afternoon:"Good afternoon", evening:"Good evening", night:"Good night"};
+  const ICON = {morning:"🌅", afternoon:"☀️", evening:"🌇", night:"🌙"};
+  const THEME_COLOR = {morning:"#3a1608", afternoon:"#2d1209", evening:"#2a0e10", night:"#0b1024"};
+  const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const $e = id => document.getElementById(id), body = document.body, pad = n => String(n).padStart(2,"0");
+
+  /* ---- Malawi local clock ---- */
+  let numFmt = null, dateFmt = null;
+  try{
+    numFmt = new Intl.DateTimeFormat("en-GB",{timeZone:TZ,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
+    dateFmt = new Intl.DateTimeFormat("en-GB",{timeZone:TZ,weekday:"short",day:"numeric",month:"short"});
+  }catch(e){}
+  function malawiNow(){
+    const d = new Date();
+    if(numFmt){
+      try{
+        const p = {}; for(const x of numFmt.formatToParts(d)) p[x.type] = x.value;
+        const o = {y:+p.year, m:+p.month, d:+p.day, h:(+p.hour)%24, mi:+p.minute};
+        if(o.y && o.m && o.d && !isNaN(o.h) && !isNaN(o.mi)){ o.text = dateFmt ? dateFmt.format(d).replace(",","") : null; if(o.text) return o; }
+      }catch(e){}
+    }
+    const s = new Date(d.getTime() + UTC_OFFSET_H*3600e3);   // manual UTC+2 fallback
+    return {y:s.getUTCFullYear(), m:s.getUTCMonth()+1, d:s.getUTCDate(), h:s.getUTCHours(), mi:s.getUTCMinutes(),
+            text:DAYS[s.getUTCDay()]+" "+s.getUTCDate()+" "+MONTHS[s.getUTCMonth()]};
+  }
+
+  /* ---- Sunrise / sunset (NOAA approximation, minutes after local midnight in Malawi time) ---- */
+  function sunTimes(y, m, d){
+    const rad = Math.PI/180, N = Math.floor((Date.UTC(y,m-1,d) - Date.UTC(y,0,0)) / 864e5);
+    const g = 2*Math.PI/365*(N-1);
+    const eqt = 229.18*(0.000075 + 0.001868*Math.cos(g) - 0.032077*Math.sin(g) - 0.014615*Math.cos(2*g) - 0.040849*Math.sin(2*g));
+    const dec = 0.006918 - 0.399912*Math.cos(g) + 0.070257*Math.sin(g) - 0.006758*Math.cos(2*g) + 0.000907*Math.sin(2*g) - 0.002697*Math.cos(3*g) + 0.00148*Math.sin(3*g);
+    const lat = LAT*rad;
+    const c = Math.cos(90.833*rad)/(Math.cos(lat)*Math.cos(dec)) - Math.tan(lat)*Math.tan(dec);
+    const ha = Math.acos(Math.max(-1, Math.min(1, c)))/rad;
+    return {rise: 720 - 4*(LON + ha) - eqt + UTC_OFFSET_H*60, set: 720 - 4*(LON - ha) - eqt + UTC_OFFSET_H*60};
+  }
+
+  /* ---- Environment state ---- */
+  const OVERRIDE = (() => { const m = /[#&?]env=(rainy|cool|hot)-(morning|afternoon|evening|night)/.exec(location.hash||""); return m ? {season:m[1], tod:m[2]} : null; })();
+  function compute(){
+    const n = malawiNow(), mins = n.h*60 + n.mi, sun = sunTimes(n.y, n.m, n.d);
+    const dawn = sun.rise - 30, golden = sun.set - 90, dusk = sun.set + 40;
+    let tod = mins < dawn || mins >= dusk ? "night" : mins < 720 ? "morning" : mins < golden ? "afternoon" : "evening";
+    let season = (n.m >= 11 || n.m <= 4) ? "rainy" : n.m <= 8 ? "cool" : "hot";
+    if(OVERRIDE){ tod = OVERRIDE.tod; season = OVERRIDE.season; }
+    return {tod, season, time:pad(n.h)+":"+pad(n.mi), iso:n.y+"-"+pad(n.m)+"-"+pad(n.d)+"T"+pad(n.h)+":"+pad(n.mi)+"+02:00", date:n.text, sun};
+  }
+
+  /* ---- Background crossfade (only the current photo is ever requested) ---- */
+  const Backdrop = (() => {
+    const layers = [$e("bgA"), $e("bgB")];
+    let active = -1, shownKey = null, token = 0, clearT = 0;
+    const saveData = !!(navigator.connection && navigator.connection.saveData);
+    function fallback(){ layers.forEach(l => l.classList.remove("on")); active = -1; body.dataset.bg = "fallback"; }
+    function swap(url){
+      const next = active === 0 ? 1 : 0, prev = active;
+      layers[next].style.backgroundImage = 'url("'+url+'")';
+      layers[next].classList.add("on");
+      if(prev > -1) layers[prev].classList.remove("on");
+      active = next; body.dataset.bg = "img";
+      clearTimeout(clearT);
+      clearT = setTimeout(() => { if(prev > -1 && prev !== active) layers[prev].style.backgroundImage = ""; }, 2000);
+    }
+    function show(key){
+      if(key === shownKey) return;
+      shownKey = key; const t = ++token;
+      if(saveData || !FILES[key]){ fallback(); return; }
+      const url = BASE + FILES[key], im = new Image();
+      im.onload = () => {
+        const go = () => { if(t === token) swap(url); };
+        im.decode ? im.decode().then(go, go) : go();
+      };
+      im.onerror = () => { if(t === token) fallback(); };   // missing/failed image: keep gradient + illustration
+      im.src = url;
+    }
+    return {show};
+  })();
+
+  /* ---- Apply to the page ---- */
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  let last = {tod:"", season:""};
+  function apply(s){
+    if(s.tod !== last.tod){ body.dataset.tod = s.tod; if(themeMeta) themeMeta.setAttribute("content", THEME_COLOR[s.tod]); }
+    if(s.season !== last.season) body.dataset.season = s.season;
+    if(s.tod !== last.tod || s.season !== last.season){ Backdrop.show(s.season+"-"+s.tod); last = {tod:s.tod, season:s.season}; }
+    const set = (id, v) => { const el = $e(id); if(el && el.textContent !== v) el.textContent = v; };
+    set("envIcon", ICON[s.tod]); set("envGreet", GREETING[s.tod]); set("envMeta", s.date+" · "+SEASON_NAME[s.season]);
+    const t = $e("envTime");
+    if(t){ if(t.firstChild.nodeValue !== s.time) t.firstChild.nodeValue = s.time; t.setAttribute("datetime", s.iso); }
+    const box = $e("env"); if(box) box.setAttribute("aria-label", GREETING[s.tod]+", "+s.time+" Malawi time, "+s.date+", "+SEASON_NAME[s.season]);
+  }
+
+  /* ---- Scheduler: aligned to the minute, refreshes when the app returns to the foreground ---- */
+  let timer = 0;
+  function tick(){
+    clearTimeout(timer);
+    try{ const s = compute(); apply(s); window.LiteEnv = s; }catch(e){}
+    timer = setTimeout(tick, 60000 - (Date.now() % 60000) + 100);
+  }
+  document.addEventListener("visibilitychange", () => { if(!document.hidden) tick(); });
+  addEventListener("pageshow", tick);
+  if(OVERRIDE) addEventListener("hashchange", () => location.reload());
+  tick();
+}catch(err){ /* the environment is decorative: never let it affect the player */ }
+})();
 </script>
 </body>
 </html>
